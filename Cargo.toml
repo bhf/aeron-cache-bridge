@@ -1,0 +1,40 @@
+[package]
+name = "aeron-cache-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Bridge and migrate data between Aeron caches across any supported gateway transport."
+
+[features]
+# Default build is pure Rust: the HTTP+WS and bidi transports only, no C toolchain.
+default = []
+# Enables the Aeron SBE gateway endpoint (UDP/IPC). This pulls the client lib's own
+# `aeron` feature (rusteron + the Aeron C client), so it needs a C toolchain and a
+# rusteron release that builds on stable.
+aeron = ["aeron-cache-embedded-client/aeron"]
+# Adds an in-process Aeron media driver to the aeron endpoint, so the e2e test can run
+# the aeron transport self-contained (in-cluster, over UDP). Only used by the e2e job.
+e2e-aeron = ["aeron", "dep:rusteron-media-driver"]
+
+[dependencies]
+# default-features = false drops the lib's Aeron transport (its `aeron` feature);
+# enable this crate's `aeron` feature to turn it back on. The lib pins rusteron to a
+# version that builds on stable.
+aeron-cache-embedded-client = { git = "https://github.com/bhf/aeron-cache-embedded", branch = "main", default-features = false }
+tokio = { version = "1", features = ["full"] }
+axum = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+anyhow = "1"
+# Embedded Aeron media driver — only compiled with the `e2e-aeron` feature (the aeron
+# e2e test launches one in-process). Kept out of normal/`aeron` builds.
+rusteron-media-driver = { version = "0.2", optional = true }
+
+[[bin]]
+name = "aeron-cache-bridge"
+path = "src/main.rs"

@@ -1,0 +1,48 @@
+name: E2E (aeron transport)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e-aeron:
+    name: E2E aeron (aeron-gateway pattern, kind, in-cluster Job)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout bridge
+        uses: actions/checkout@v4
+
+      - name: Checkout aeron-cache-patterns
+        uses: actions/checkout@v4
+        with:
+          repository: bhf/aeron-cache-patterns
+          path: aeron-cache-patterns
+
+      # Installs the `kind` binary only; scripts/e2e-aeron.sh creates the cluster via the
+      # patterns repo's `make up CLUSTER=kind`.
+      - name: Install kind
+        uses: helm/kind-action@v1.10.0
+        with:
+          install_only: true
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      # Builds the e2e image (aeron client + media driver), stands up the aeron-gateway
+      # pattern, loads the image into kind, and runs the e2e as an in-cluster Job over UDP.
+      - name: Run e2e (aeron)
+        run: bash scripts/e2e-aeron.sh
+        env:
+          CLUSTER: kind
+          CACHE_TYPE: ephemeral
+          PATTERNS_DIR: ${{ github.workspace }}/aeron-cache-patterns
+          KEEP: "1" # runner is ephemeral; skip teardown so diagnostics can inspect
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n aeroncache-patterns describe pods || true
+          kubectl -n aeroncache-patterns logs -l app.kubernetes.io/name=aeroncache-gateway --tail=300 || true
+          kubectl -n aeroncache-patterns logs job/aeron-cache-bridge-e2e --tail=300 || true

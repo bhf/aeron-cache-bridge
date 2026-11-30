@@ -1,0 +1,54 @@
+name: E2E (http transport)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e-http:
+    name: E2E http (full-stack pattern, kind)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout bridge
+        uses: actions/checkout@v4
+
+      - name: Checkout aeron-cache-patterns
+        uses: actions/checkout@v4
+        with:
+          repository: bhf/aeron-cache-patterns
+          path: aeron-cache-patterns
+
+      # Installs the `kind` binary only; scripts/e2e.sh creates the cluster via the
+      # patterns repo's `make up CLUSTER=kind`.
+      - name: Install kind
+        uses: helm/kind-action@v1.10.0
+        with:
+          install_only: true
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      # The http transport needs both the HTTP (commands) and WS (streaming) interfaces,
+      # so this uses the full-stack pattern.
+      - name: Run e2e (http)
+        run: bash scripts/e2e.sh
+        env:
+          TRANSPORT: http
+          CLUSTER: kind
+          CACHE_TYPE: ephemeral
+          PATTERNS_DIR: ${{ github.workspace }}/aeron-cache-patterns
+          KEEP: "1" # runner is ephemeral; skip teardown so diagnostics can inspect
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n aeroncache-patterns describe pods || true
+          kubectl -n aeroncache-patterns logs -l app.kubernetes.io/name=aeroncache-http --tail=300 || true
+          kubectl -n aeroncache-patterns logs -l app.kubernetes.io/name=aeroncache-ws --tail=300 || true

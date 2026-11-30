@@ -1,0 +1,37 @@
+# In-cluster aeron-transport e2e. Runs the bridge e2e test against the aeron-gateway
+# pattern over SBE-over-Aeron (UDP), on the pod network. The __E2E_IMAGE__ placeholder
+# is substituted by scripts/e2e-aeron.sh.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aeron-cache-bridge-e2e
+  namespace: aeroncache-patterns
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aeron-cache-bridge-e2e
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: e2e
+          image: __E2E_IMAGE__
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: BRIDGE_E2E
+              value: "1"
+            - name: BRIDGE_E2E_TRANSPORT
+              value: aeron
+            # The gateway Service the client dials over Aeron UDP (req :7075 / resp :7076).
+            - name: BRIDGE_E2E_AERON_HOST
+              value: aeroncache-gateway
+          volumeMounts:
+            # The Aeron media driver keeps its buffers in shared memory.
+            - name: dev-shm
+              mountPath: /dev/shm
+      volumes:
+        - name: dev-shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
