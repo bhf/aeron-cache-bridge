@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use serde::Serialize;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::engine::{self, BridgeCtx};
@@ -19,7 +20,7 @@ struct BridgeHandle {
 }
 
 /// A point-in-time view of a bridge, returned by the API.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgeInfo {
     pub id: String,

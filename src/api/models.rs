@@ -5,9 +5,10 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Serialize;
 use serde_json::json;
+use utoipa::ToSchema;
 
 /// Response body for bridge/migration creation.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateBridgeResponse {
     pub id: String,

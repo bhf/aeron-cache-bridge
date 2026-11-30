@@ -3,6 +3,7 @@
 //! Subcommands:
 //! - `serve` — run the REST daemon and start any bridges declared in the config.
 //! - `run` — run a single bridge spec to completion (one-shot / migrate) or until Ctrl-C.
+//! - `openapi` — print the REST API's OpenAPI document (yaml or json).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -37,16 +38,42 @@ enum Command {
         #[arg(long)]
         spec: PathBuf,
     },
+    /// Print the REST API's OpenAPI document to stdout.
+    Openapi {
+        /// Output format: `yaml` (default) or `json`.
+        #[arg(long, default_value = "yaml")]
+        format: String,
+    },
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    telemetry::init();
     let cli = Cli::parse();
     match cli.command {
-        Command::Serve { config } => serve(config).await,
-        Command::Run { spec } => run(spec).await,
+        Command::Serve { config } => {
+            telemetry::init();
+            serve(config).await
+        }
+        Command::Run { spec } => {
+            telemetry::init();
+            run(spec).await
+        }
+        // No telemetry init: keep stdout clean for redirection to a file.
+        Command::Openapi { format } => dump_openapi(&format),
     }
+}
+
+/// Print the OpenAPI document generated from the handlers/DTOs.
+fn dump_openapi(format: &str) -> Result<()> {
+    use utoipa::OpenApi;
+    let doc = api::openapi::ApiDoc::openapi();
+    let out = match format {
+        "json" => doc.to_pretty_json()?,
+        "yaml" | "yml" => doc.to_yaml()?,
+        other => anyhow::bail!("unknown format '{other}' (expected yaml|json)"),
+    };
+    println!("{out}");
+    Ok(())
 }
 
 async fn serve(config_path: PathBuf) -> Result<()> {

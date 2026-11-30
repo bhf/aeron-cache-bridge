@@ -31,6 +31,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
+utoipa = { version = "5", features = ["yaml"] }
 # Embedded Aeron media driver — only compiled with the `e2e-aeron` feature (the aeron
 # e2e test launches one in-process). Kept out of normal/`aeron` builds.
 rusteron-media-driver = { version = "0.2", optional = true }
