@@ -1,0 +1,14 @@
+# A single bridge spec for `aeron-cache-bridge run --spec examples/migrate-cache.yaml`.
+# Migrates an object cache from one HTTP gateway to another, then deletes the source.
+name: migrate-sessions
+kind: cache
+mode: migrate
+migrate:
+  deleteSource: true
+  deleteWhen: on_complete
+source:
+  transport: { type: http, baseUrl: http://old:7070, wsUrl: ws://old:7071 }
+  cacheId: sessions
+target:
+  transport: { type: http, baseUrl: http://new:7070, wsUrl: ws://new:7071 }
+  cacheId: sessions

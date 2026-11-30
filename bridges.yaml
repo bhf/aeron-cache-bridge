@@ -1,0 +1,30 @@
+# Example Aeron Cache Bridge configuration.
+# Run with:  aeron-cache-bridge serve --config bridges.yaml
+
+server:
+  restAddr: "0.0.0.0:8080"
+
+# Bridges started automatically at boot. More can be added at runtime via the REST API.
+bridges:
+  # Continuously replicate an object cache from a co-located IPC Aeron gateway to a
+  # remote HTTP gateway.
+  - name: orders-hot-to-warm
+    kind: cache
+    mode: continuous
+    source:
+      transport: { type: aeron, media: ipc, aeronDir: /dev/shm/aeron }
+      cacheId: orders
+    target:
+      transport: { type: http, baseUrl: http://warm:7070, wsUrl: ws://warm:7071 }
+      cacheId: orders
+
+  # One-shot copy of a counter cache between two bidi-WS gateways.
+  - name: metrics-snapshot
+    kind: counter
+    mode: one_shot
+    source:
+      transport: { type: bidi, wsUrl: ws://src:7071 }
+      cacheId: request-counts
+    target:
+      transport: { type: bidi, wsUrl: ws://dst:7071 }
+      cacheId: request-counts
