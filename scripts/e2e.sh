@@ -11,6 +11,8 @@
 #
 # Env:
 #   TRANSPORT     bidi | http             (default bidi)
+#   E2E_TEST      cargo integration test target: `e2e` (transport matrix, default) or
+#                 `cli_e2e` (drives the compiled binary's CLI)
 #   CLUSTER       minikube | kind         (default minikube)
 #   CACHE_TYPE    ephemeral | clustered   (default ephemeral)
 #   PATTERNS_DIR  path to aeron-cache-patterns (default: sibling of this repo)
@@ -20,6 +22,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TRANSPORT="${TRANSPORT:-bidi}"
+E2E_TEST="${E2E_TEST:-e2e}"
 CLUSTER="${CLUSTER:-minikube}"
 CACHE_TYPE="${CACHE_TYPE:-ephemeral}"
 PATTERNS_DIR="${PATTERNS_DIR:-$REPO_ROOT/../aeron-cache-patterns}"
@@ -96,9 +99,9 @@ info "Waiting for the gateway to answer ($READY_URL)"
 curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-connrefused \
   "$READY_URL" >/dev/null || fail "gateway readiness never came up"
 
-info "Running the bridge e2e tests ($TRANSPORT)"
+info "Running the bridge e2e tests (test=$E2E_TEST, $TRANSPORT)"
 cd "$REPO_ROOT"
 env BRIDGE_E2E=1 "${TEST_ENV[@]}" \
-  cargo test --test e2e -- --nocapture --test-threads=1
+  cargo test --test "$E2E_TEST" -- --nocapture --test-threads=1
 
-info "E2E PASSED ($TRANSPORT)"
+info "E2E PASSED (test=$E2E_TEST, $TRANSPORT)"
