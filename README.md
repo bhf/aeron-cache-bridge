@@ -14,8 +14,6 @@ A single process runs **many bridges** concurrently, driven by a **REST API**, a
 [`aeron-cache-embedded`](https://github.com/bhf/aeron-cache-embedded) Rust client, so
 the backends may be clustered, ephemeral, or near-caches — it only speaks the gateways.
 
-See [`docs/DESIGN.md`](docs/DESIGN.md) for the full design.
-
 ## What it does
 
 - **One-shot hydration** — copy a source cache into a target, once.
