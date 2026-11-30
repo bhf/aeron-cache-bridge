@@ -28,6 +28,24 @@ NAMESPACE="${NAMESPACE:-aeroncache-patterns}"
 info() { echo "==> $*"; }
 fail() { echo "E2E FAILED: $*" >&2; exit 1; }
 
+# Bring a pattern up robustly. `make up` bundles deploy + a `kubectl wait --all` that
+# races pod creation on a fast (kind) control plane ("no matching resources found"), so
+# we split it: create the cluster, deploy, then wait for pods to exist before Ready.
+pattern_up() {
+  local pattern="$1"
+  info "Creating the cluster (CLUSTER=$CLUSTER)"
+  make -C "$PATTERNS_DIR" cluster-up PATTERN="$pattern" CLUSTER="$CLUSTER"
+  info "Deploying '$pattern' (CACHE_TYPE=$CACHE_TYPE)"
+  make -C "$PATTERNS_DIR" deploy PATTERN="$pattern" CACHE_TYPE="$CACHE_TYPE"
+  info "Waiting for pods to be created"
+  for _ in $(seq 1 30); do
+    [ "$(kubectl get pods -n "$NAMESPACE" --no-headers 2>/dev/null | grep -c .)" -gt 0 ] && break
+    sleep 2
+  done
+  info "Waiting for pods to be Ready"
+  kubectl wait -n "$NAMESPACE" --for=condition=ready pod --all --timeout=300s
+}
+
 # Pattern + port-forwards per transport.
 #   bidi: the `ws` pattern (svc/aeroncache-ws:7071 serves /api/ws/v1/bidi).
 #   http: the `full-stack` pattern (http commands on 7070 + ws streaming on 7071).
@@ -65,7 +83,7 @@ cleanup() {
 trap cleanup EXIT
 
 info "Bringing up '$PATTERN' (TRANSPORT=$TRANSPORT CLUSTER=$CLUSTER CACHE_TYPE=$CACHE_TYPE)"
-make -C "$PATTERNS_DIR" up PATTERN="$PATTERN" CACHE_TYPE="$CACHE_TYPE" CLUSTER="$CLUSTER"
+pattern_up "$PATTERN"
 
 for f in "${FORWARDS[@]}"; do
   svc="${f%%:*}"; rest="${f#*:}"; local_port="${rest%%:*}"; remote_port="${rest#*:}"

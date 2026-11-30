@@ -31,6 +31,23 @@ WAIT_SECONDS="${WAIT_SECONDS:-360}"
 info() { echo "==> $*"; }
 fail() { echo "E2E FAILED: $*" >&2; exit 1; }
 
+# Bring a pattern up robustly (see scripts/e2e.sh): split `make up` so the readiness wait
+# doesn't race pod creation on a fast (kind) control plane.
+pattern_up() {
+  local pattern="$1"
+  info "Creating the cluster (CLUSTER=$CLUSTER)"
+  make -C "$PATTERNS_DIR" cluster-up PATTERN="$pattern" CLUSTER="$CLUSTER"
+  info "Deploying '$pattern' (CACHE_TYPE=$CACHE_TYPE)"
+  make -C "$PATTERNS_DIR" deploy PATTERN="$pattern" CACHE_TYPE="$CACHE_TYPE"
+  info "Waiting for pods to be created"
+  for _ in $(seq 1 30); do
+    [ "$(kubectl get pods -n "$NAMESPACE" --no-headers 2>/dev/null | grep -c .)" -gt 0 ] && break
+    sleep 2
+  done
+  info "Waiting for pods to be Ready"
+  kubectl wait -n "$NAMESPACE" --for=condition=ready pod --all --timeout=300s
+}
+
 [ -d "$PATTERNS_DIR" ] || fail "aeron-cache-patterns not found at '$PATTERNS_DIR' (set PATTERNS_DIR)"
 
 cleanup() {
@@ -46,7 +63,7 @@ info "Building the e2e image ($IMAGE)"
 docker build -f "$REPO_ROOT/docker/e2e-aeron.Dockerfile" -t "$IMAGE" "$REPO_ROOT"
 
 info "Bringing up the 'aeron-gateway' pattern (CLUSTER=$CLUSTER CACHE_TYPE=$CACHE_TYPE)"
-make -C "$PATTERNS_DIR" up PATTERN=aeron-gateway CACHE_TYPE="$CACHE_TYPE" CLUSTER="$CLUSTER"
+pattern_up aeron-gateway
 
 info "Loading the image into the cluster"
 case "$CLUSTER" in
