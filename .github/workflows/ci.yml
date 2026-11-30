@@ -40,7 +40,8 @@ jobs:
       # cmake and generates bindings with bindgen — so a C toolchain, cmake and libclang
       # are required.
       - name: Install native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev cmake
+        # libbsd: the aeron client links -lbsd. (ubuntu-latest's cmake is already >= 3.30.)
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev cmake libbsd-dev
 
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
