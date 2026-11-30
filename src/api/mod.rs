@@ -1,6 +1,7 @@
 //! REST API: router construction over a shared [`BridgeRegistry`].
 
 pub mod models;
+pub mod openapi;
 pub mod routes;
 
 use axum::routing::{get, post};
@@ -22,5 +23,7 @@ pub fn router(registry: BridgeRegistry) -> Router {
         .route("/api/v1/migrations", post(routes::create_migration))
         .route("/healthz", get(routes::healthz))
         .route("/metrics", get(routes::metrics))
+        .route("/openapi.json", get(openapi::openapi_json))
+        .route("/openapi.yaml", get(openapi::openapi_yaml))
         .with_state(registry)
 }

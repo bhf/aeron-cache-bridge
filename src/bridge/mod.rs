@@ -7,10 +7,11 @@ pub mod event;
 pub mod registry;
 
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 /// A single bridge definition. This is the JSON body accepted by `POST /api/v1/bridges`
 /// and the shape of each entry under `bridges:` in the YAML config.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgeSpec {
     #[serde(default)]
@@ -29,7 +30,7 @@ pub struct BridgeSpec {
 }
 
 /// Which kind of cache this bridge moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CacheKind {
     #[default]
@@ -38,7 +39,7 @@ pub enum CacheKind {
 }
 
 /// How the bridge runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BridgeMode {
     /// Copy the current contents once, then stop.
@@ -50,7 +51,7 @@ pub enum BridgeMode {
 }
 
 /// One end of a bridge: a transport plus the cache id on that backend.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EndpointSpec {
     pub transport: TransportSpec,
@@ -59,18 +60,17 @@ pub struct EndpointSpec {
 
 /// Transport selection for an endpoint. Serialized with an internal `type` tag:
 /// `{ "type": "http", "baseUrl": "...", "wsUrl": "..." }`, etc.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "camelCase")]
 pub enum TransportSpec {
     /// HTTP for commands + WebSocket for streaming (`AeronCacheClient`).
+    #[serde(rename_all = "camelCase")]
     Http { base_url: String, ws_url: String },
     /// Single bidirectional WebSocket (`AeronBidiClient`).
+    #[serde(rename_all = "camelCase")]
     Bidi { ws_url: String },
     /// Aeron SBE gateway (`AeronGatewayClient`), UDP or IPC.
+    #[serde(rename_all = "camelCase")]
     Aeron {
         #[serde(default)]
         media: AeronMedia,
@@ -85,7 +85,7 @@ pub enum TransportSpec {
 }
 
 /// Aeron media: UDP (default, networked) or IPC (co-located, same media driver).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum AeronMedia {
     #[default]
@@ -94,7 +94,7 @@ pub enum AeronMedia {
 }
 
 /// Migration behaviour. Only consulted when `mode = migrate`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MigrateSpec {
     #[serde(default)]
@@ -103,7 +103,7 @@ pub struct MigrateSpec {
     pub delete_when: DeleteWhen,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DeleteWhen {
     #[default]
@@ -111,7 +111,7 @@ pub enum DeleteWhen {
 }
 
 /// Optional key filtering (reserved — not yet wired into subscribe/snapshot).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FilterSpec {
     #[serde(default)]
@@ -121,7 +121,7 @@ pub struct FilterSpec {
 }
 
 /// Batching parameters for writes into the target.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchSpec {
     pub max_items: usize,
@@ -138,7 +138,7 @@ impl Default for BatchSpec {
 }
 
 /// Lifecycle state of a running bridge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BridgeState {
     Pending,
@@ -151,7 +151,7 @@ pub enum BridgeState {
 }
 
 /// Live, mutable status shared between a bridge's engine thread and the API.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgeStatus {
     pub state: BridgeState,

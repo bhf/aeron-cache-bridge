@@ -1,0 +1,356 @@
+openapi: 3.1.0
+info:
+  title: aeron-cache-bridge
+  description: Bridge and migrate data between Aeron caches across any supported gateway transport.
+  license:
+    name: MIT
+    identifier: MIT
+  version: 0.1.0
+paths:
+  /api/v1/bridges:
+    get:
+      tags:
+      - bridges
+      summary: List all bridges with their current status.
+      operationId: list_bridges
+      responses:
+        '200':
+          description: All bridges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BridgeInfo'
+    post:
+      tags:
+      - bridges
+      summary: Create and start a bridge.
+      operationId: create_bridge
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BridgeSpec'
+        required: true
+      responses:
+        '201':
+          description: Bridge created and starting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateBridgeResponse'
+  /api/v1/bridges/{id}:
+    get:
+      tags:
+      - bridges
+      summary: Get one bridge's status.
+      operationId: get_bridge
+      parameters:
+      - name: id
+        in: path
+        description: Bridge id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The bridge
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BridgeInfo'
+        '404':
+          description: No such bridge
+    delete:
+      tags:
+      - bridges
+      summary: Stop and remove a bridge.
+      operationId: delete_bridge
+      parameters:
+      - name: id
+        in: path
+        description: Bridge id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Bridge stopped and removed
+        '404':
+          description: No such bridge
+  /api/v1/migrations:
+    post:
+      tags:
+      - bridges
+      summary: Create a migration (a bridge with `mode = migrate`).
+      operationId: create_migration
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BridgeSpec'
+        required: true
+      responses:
+        '201':
+          description: Migration created and starting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateBridgeResponse'
+  /healthz:
+    get:
+      tags:
+      - ops
+      summary: Liveness probe.
+      operationId: healthz
+      responses:
+        '200':
+          description: Service is live
+          content:
+            text/plain:
+              schema:
+                type: string
+  /metrics:
+    get:
+      tags:
+      - ops
+      summary: Per-bridge metrics in a simple text format.
+      operationId: metrics
+      responses:
+        '200':
+          description: Per-bridge counters
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  schemas:
+    AeronMedia:
+      type: string
+      description: 'Aeron media: UDP (default, networked) or IPC (co-located, same media driver).'
+      enum:
+      - udp
+      - ipc
+    BatchSpec:
+      type: object
+      description: Batching parameters for writes into the target.
+      required:
+      - maxItems
+      - maxDelayMs
+      properties:
+        maxDelayMs:
+          type: integer
+          format: int64
+          minimum: 0
+        maxItems:
+          type: integer
+          minimum: 0
+    BridgeInfo:
+      type: object
+      description: A point-in-time view of a bridge, returned by the API.
+      required:
+      - id
+      - spec
+      - status
+      properties:
+        id:
+          type: string
+        spec:
+          $ref: '#/components/schemas/BridgeSpec'
+        status:
+          $ref: '#/components/schemas/BridgeStatus'
+    BridgeMode:
+      type: string
+      description: How the bridge runs.
+      enum:
+      - one_shot
+      - continuous
+      - migrate
+    BridgeSpec:
+      type: object
+      description: |-
+        A single bridge definition. This is the JSON body accepted by `POST /api/v1/bridges`
+        and the shape of each entry under `bridges:` in the YAML config.
+      required:
+      - source
+      - target
+      - mode
+      properties:
+        batch:
+          $ref: '#/components/schemas/BatchSpec'
+        filter:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/FilterSpec'
+        kind:
+          $ref: '#/components/schemas/CacheKind'
+        migrate:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/MigrateSpec'
+        mode:
+          $ref: '#/components/schemas/BridgeMode'
+        name:
+          type:
+          - string
+          - 'null'
+        source:
+          $ref: '#/components/schemas/EndpointSpec'
+        target:
+          $ref: '#/components/schemas/EndpointSpec'
+    BridgeState:
+      type: string
+      description: Lifecycle state of a running bridge.
+      enum:
+      - pending
+      - connecting
+      - hydrating
+      - streaming
+      - completed
+      - failed
+      - stopped
+    BridgeStatus:
+      type: object
+      description: Live, mutable status shared between a bridge's engine thread and the API.
+      required:
+      - state
+      - hydrated
+      - applied
+      - errors
+      properties:
+        applied:
+          type: integer
+          format: int64
+          minimum: 0
+        errors:
+          type: integer
+          format: int64
+          minimum: 0
+        hydrated:
+          type: integer
+          format: int64
+          minimum: 0
+        lastError:
+          type:
+          - string
+          - 'null'
+        state:
+          $ref: '#/components/schemas/BridgeState'
+    CacheKind:
+      type: string
+      description: Which kind of cache this bridge moves.
+      enum:
+      - cache
+      - counter
+    CreateBridgeResponse:
+      type: object
+      description: Response body for bridge/migration creation.
+      required:
+      - id
+      properties:
+        id:
+          type: string
+    DeleteWhen:
+      type: string
+      enum:
+      - on_complete
+    EndpointSpec:
+      type: object
+      description: 'One end of a bridge: a transport plus the cache id on that backend.'
+      required:
+      - transport
+      - cacheId
+      properties:
+        cacheId:
+          type: string
+        transport:
+          $ref: '#/components/schemas/TransportSpec'
+    FilterSpec:
+      type: object
+      description: Optional key filtering (reserved — not yet wired into subscribe/snapshot).
+      properties:
+        keyPrefix:
+          type:
+          - string
+          - 'null'
+        keys:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+    MigrateSpec:
+      type: object
+      description: Migration behaviour. Only consulted when `mode = migrate`.
+      properties:
+        deleteSource:
+          type: boolean
+        deleteWhen:
+          $ref: '#/components/schemas/DeleteWhen'
+    TransportSpec:
+      oneOf:
+      - type: object
+        description: HTTP for commands + WebSocket for streaming (`AeronCacheClient`).
+        required:
+        - baseUrl
+        - wsUrl
+        - type
+        properties:
+          baseUrl:
+            type: string
+          type:
+            type: string
+            enum:
+            - http
+          wsUrl:
+            type: string
+      - type: object
+        description: Single bidirectional WebSocket (`AeronBidiClient`).
+        required:
+        - wsUrl
+        - type
+        properties:
+          type:
+            type: string
+            enum:
+            - bidi
+          wsUrl:
+            type: string
+      - type: object
+        description: Aeron SBE gateway (`AeronGatewayClient`), UDP or IPC.
+        required:
+        - aeronDir
+        - type
+        properties:
+          aeronDir:
+            type: string
+          host:
+            type:
+            - string
+            - 'null'
+          media:
+            $ref: '#/components/schemas/AeronMedia'
+          requestStream:
+            type:
+            - integer
+            - 'null'
+            format: int32
+          responseStream:
+            type:
+            - integer
+            - 'null'
+            format: int32
+          type:
+            type: string
+            enum:
+            - aeron
+      description: |-
+        Transport selection for an endpoint. Serialized with an internal `type` tag:
+        `{ "type": "http", "baseUrl": "...", "wsUrl": "..." }`, etc.
+tags:
+- name: bridges
+  description: Create, inspect, and stop cache bridges
+- name: ops
+  description: Liveness and metrics
+

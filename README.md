@@ -76,11 +76,16 @@ GET    /api/v1/bridges/:id    # one bridge's status
 DELETE /api/v1/bridges/:id    # stop + remove
 POST   /api/v1/migrations     # convenience: a bridge with mode = migrate
 GET    /healthz  /metrics
+GET    /openapi.json  /openapi.yaml   # OpenAPI 3.1 spec
 ```
 
 The `BridgeSpec` JSON body is the same shape as one entry under `bridges:` in the
 config file — see [`bridges.yaml`](bridges.yaml) and
 [`examples/`](examples/).
+
+The API is described by an **OpenAPI 3.1** document generated from the handlers and types
+(so it can't drift): committed at [`docs/openapi.yaml`](docs/openapi.yaml), served live at
+`/openapi.json` and `/openapi.yaml`, and dumpable with `aeron-cache-bridge openapi [--format json]`.
 
 ## Testing
 
