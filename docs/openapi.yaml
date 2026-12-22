@@ -199,6 +199,12 @@ components:
           $ref: '#/components/schemas/EndpointSpec'
         target:
           $ref: '#/components/schemas/EndpointSpec'
+        verify:
+          type: boolean
+          description: |-
+            Verify the copy after hydration by comparing the source and target cache content
+            hashes. Applies to one-shot and migrate modes. On a mismatch the bridge fails;
+            in migrate mode the source is left intact (the hash check runs before any delete).
     BridgeState:
       type: string
       description: Lifecycle state of a running bridge.
@@ -206,6 +212,7 @@ components:
       - pending
       - connecting
       - hydrating
+      - verifying
       - streaming
       - completed
       - failed
@@ -235,8 +242,27 @@ components:
           type:
           - string
           - 'null'
+        sourceHash:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: |-
+            Source cache content hash recorded during verification (`verify = true`); `None`
+            until the verification step runs.
         state:
           $ref: '#/components/schemas/BridgeState'
+        targetHash:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Target cache content hash recorded during verification; `None` until it runs.
+        verified:
+          type:
+          - boolean
+          - 'null'
+          description: Whether verification passed (source hash == target hash). `None` until it runs.
     CacheKind:
       type: string
       description: Which kind of cache this bridge moves.

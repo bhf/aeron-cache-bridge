@@ -23,8 +23,8 @@ dependencies = [
 
 [[package]]
 name = "aeron-cache-embedded-client"
-version = "1.0.6"
-source = "git+https://github.com/bhf/aeron-cache-embedded?branch=main#278f7887c2f7a7e798cd555809cd6c1a70b799e8"
+version = "1.0.7"
+source = "git+https://github.com/bhf/aeron-cache-embedded?branch=main#83633c2450f74ef8ac6ac3cde495dc2d518b512c"
 dependencies = [
  "reqwest",
  "rusteron-client",

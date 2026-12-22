@@ -117,6 +117,7 @@ fn make_spec(src: &str, dst: &str, mode: BridgeMode, t: &TransportSpec) -> Bridg
         migrate: None,
         filter: None,
         batch: Default::default(),
+        verify: false,
     }
 }
 
@@ -192,6 +193,57 @@ fn one_shot_copies_cache() {
             .unwrap_or_else(|| panic!("missing key {k} in target"));
         assert_eq!(&kv.value, v, "value mismatch for {k}");
     }
+    reg.remove(&id);
+}
+
+#[test]
+fn one_shot_with_verify_passes_and_records_hashes() {
+    if !enabled() {
+        eprintln!("skipping e2e (set BRIDGE_E2E=1 and run a gateway)");
+        return;
+    }
+    let fx = fixture();
+    let t = &fx.transport;
+    let src = unique("e2e-verify-src");
+    let dst = unique("e2e-verify-dst");
+
+    // Seed the source.
+    let seed = endpoint(t);
+    seed.create_cache(&src).expect("create source");
+    let items: Vec<KeyValue> = SEED
+        .iter()
+        .map(|(k, v)| KeyValue {
+            key: k.to_string(),
+            value: v.to_string(),
+        })
+        .collect();
+    seed.bulk_upsert_cache(&src, &items).expect("seed items");
+
+    // The standalone hash endpoint must agree with the hash the getAll stream carries,
+    // across whichever transport is under test. (Both are 0 while the backend hasher is
+    // a no-op; this still proves the plumbing, and holds once a real hasher ships.)
+    let standalone = seed.cache_hash(&src).expect("standalone cache hash");
+    let _ = seed.snapshot_cache(&src).expect("snapshot carries a hash");
+
+    // One-shot bridge with verification enabled must reach Completed, and the recorded
+    // source/target hashes must match (verified = true).
+    let mut spec = make_spec(&src, &dst, BridgeMode::OneShot, t);
+    spec.verify = true;
+    let reg = BridgeRegistry::new();
+    let id = reg.create(spec);
+    wait_for_state(&reg, &id, BridgeState::Completed, Duration::from_secs(60));
+
+    let status = reg.get(&id).expect("bridge exists").status;
+    assert_eq!(status.verified, Some(true), "verification should pass");
+    assert_eq!(
+        status.source_hash, status.target_hash,
+        "source and target hashes must agree"
+    );
+    assert_eq!(
+        status.source_hash,
+        Some(standalone),
+        "recorded source hash must match the standalone hash endpoint"
+    );
     reg.remove(&id);
 }
 

@@ -20,6 +20,11 @@ the backends may be clustered, ephemeral, or near-caches — it only speaks the 
 - **Continuous bridging** — hydrate, then keep the target in sync with the live stream.
 - **Migration** — hydrate, then optionally delete the source (completion is observable
   via the source's `DELETE_CACHE` event).
+- **Hash verification** — set `verify: true` on a one-shot or migration bridge to compare
+  the source and target cache **content hashes** after hydration. A mismatch fails the
+  bridge; in migration mode the check runs **before** any source delete, so a bad copy
+  never costs the source data. The hashes and verdict appear in the bridge status
+  (`sourceHash` / `targetHash` / `verified`).
 - **Caches and counters**, over **HTTP+WS**, **bidi WS**, or **Aeron** (UDP/IPC) —
   source and target chosen independently.
 

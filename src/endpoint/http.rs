@@ -47,6 +47,10 @@ impl BridgeEndpoint for HttpEndpoint {
             .collect())
     }
 
+    fn cache_hash(&self, cache_id: &str) -> Result<i64> {
+        Ok(lib(self.client.get_cache_hash(cache_id))?.hash)
+    }
+
     fn bulk_upsert_cache(&self, cache_id: &str, items: &[KeyValue]) -> Result<()> {
         if items.is_empty() {
             return Ok(());
@@ -105,6 +109,10 @@ impl BridgeEndpoint for HttpEndpoint {
                 value: i.value,
             })
             .collect())
+    }
+
+    fn counter_hash(&self, cache_id: &str) -> Result<i64> {
+        Ok(lib(self.client.get_counter_cache_hash(cache_id))?.hash)
     }
 
     fn bulk_set_counters(&self, cache_id: &str, items: &[KeyCount]) -> Result<()> {

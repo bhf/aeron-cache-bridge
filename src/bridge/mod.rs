@@ -27,6 +27,11 @@ pub struct BridgeSpec {
     pub filter: Option<FilterSpec>,
     #[serde(default)]
     pub batch: BatchSpec,
+    /// Verify the copy after hydration by comparing the source and target cache content
+    /// hashes. Applies to one-shot and migrate modes. On a mismatch the bridge fails;
+    /// in migrate mode the source is left intact (the hash check runs before any delete).
+    #[serde(default)]
+    pub verify: bool,
 }
 
 /// Which kind of cache this bridge moves.
@@ -144,6 +149,7 @@ pub enum BridgeState {
     Pending,
     Connecting,
     Hydrating,
+    Verifying,
     Streaming,
     Completed,
     Failed,
@@ -159,6 +165,13 @@ pub struct BridgeStatus {
     pub applied: u64,
     pub errors: u64,
     pub last_error: Option<String>,
+    /// Source cache content hash recorded during verification (`verify = true`); `None`
+    /// until the verification step runs.
+    pub source_hash: Option<i64>,
+    /// Target cache content hash recorded during verification; `None` until it runs.
+    pub target_hash: Option<i64>,
+    /// Whether verification passed (source hash == target hash). `None` until it runs.
+    pub verified: Option<bool>,
 }
 
 impl Default for BridgeStatus {
@@ -169,6 +182,9 @@ impl Default for BridgeStatus {
             applied: 0,
             errors: 0,
             last_error: None,
+            source_hash: None,
+            target_hash: None,
+            verified: None,
         }
     }
 }
