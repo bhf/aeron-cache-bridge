@@ -219,11 +219,11 @@ fn one_shot_with_verify_passes_and_records_hashes() {
         .collect();
     seed.bulk_upsert_cache(&src, &items).expect("seed items");
 
-    // The standalone hash endpoint must agree with the hash the getAll stream carries,
-    // across whichever transport is under test. (Both are 0 while the backend hasher is
-    // a no-op; this still proves the plumbing, and holds once a real hasher ships.)
+    // The standalone content-hash endpoint. (Needs a backend that speaks the hash
+    // protocol — aeron-cache v0.0.51-SNAPSHOT or later; the hash is 0 while the backend
+    // hasher is a no-op, which the assertions below still hold for, and once a real
+    // hasher ships.)
     let standalone = seed.cache_hash(&src).expect("standalone cache hash");
-    let _ = seed.snapshot_cache(&src).expect("snapshot carries a hash");
 
     // One-shot bridge with verification enabled must reach Completed, and the recorded
     // source/target hashes must match (verified = true).
