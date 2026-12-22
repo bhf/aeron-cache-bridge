@@ -152,6 +152,7 @@ fn bridge_spec(name: &str, src: &str, dst: &str, mode: BridgeMode) -> BridgeSpec
         migrate: None,
         filter: None,
         batch: Default::default(),
+        verify: false,
     }
 }
 

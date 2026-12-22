@@ -107,9 +107,20 @@ pub async fn metrics(State(reg): State<BridgeRegistry>) -> String {
     let mut out = String::new();
     for b in reg.list() {
         let name = b.spec.name.as_deref().unwrap_or("");
+        let verified = b
+            .status
+            .verified
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "na".to_string());
         out.push_str(&format!(
-            "bridge id={} name={:?} state={:?} hydrated={} applied={} errors={}\n",
-            b.id, name, b.status.state, b.status.hydrated, b.status.applied, b.status.errors
+            "bridge id={} name={:?} state={:?} hydrated={} applied={} errors={} verified={}\n",
+            b.id,
+            name,
+            b.status.state,
+            b.status.hydrated,
+            b.status.applied,
+            b.status.errors,
+            verified
         ));
     }
     out

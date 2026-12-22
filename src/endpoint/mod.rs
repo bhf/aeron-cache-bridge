@@ -39,6 +39,9 @@ pub trait BridgeEndpoint: Send + Sync {
     // ---- object cache ----
     fn create_cache(&self, cache_id: &str) -> Result<()>;
     fn snapshot_cache(&self, cache_id: &str) -> Result<Vec<KeyValue>>;
+    /// The backend's content hash for an object cache. Used to verify a hydration or
+    /// migration: a matching source and target hash confirms the copy is complete.
+    fn cache_hash(&self, cache_id: &str) -> Result<i64>;
     fn bulk_upsert_cache(&self, cache_id: &str, items: &[KeyValue]) -> Result<()>;
     fn apply_cache_event(&self, cache_id: &str, ev: &CacheEvent) -> Result<()>;
     fn delete_cache(&self, cache_id: &str) -> Result<()>;
@@ -54,6 +57,9 @@ pub trait BridgeEndpoint: Send + Sync {
     /// Full counter snapshot. Not available on every transport (the Aeron gateway has
     /// no snapshot RPC); returns an error there — use continuous mode instead.
     fn snapshot_counters(&self, cache_id: &str) -> Result<Vec<KeyCount>>;
+    /// The backend's content hash for a counter cache. Unlike the counter snapshot, the
+    /// Aeron gateway does support this, so it is available on every transport.
+    fn counter_hash(&self, cache_id: &str) -> Result<i64>;
     fn bulk_set_counters(&self, cache_id: &str, items: &[KeyCount]) -> Result<()>;
     fn apply_counter_event(&self, cache_id: &str, ev: &CounterEvent) -> Result<()>;
     fn delete_counter_cache(&self, cache_id: &str) -> Result<()>;

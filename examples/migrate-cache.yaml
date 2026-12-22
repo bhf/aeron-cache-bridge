@@ -3,6 +3,10 @@
 name: migrate-sessions
 kind: cache
 mode: migrate
+# Compare the source and target content hashes after hydration. Because deleteSource is
+# set, the check runs *before* the delete: a hash mismatch fails the migration and leaves
+# the source intact. Status exposes sourceHash / targetHash / verified.
+verify: true
 migrate:
   deleteSource: true
   deleteWhen: on_complete

@@ -38,6 +38,14 @@ impl BridgeCtx {
         s.state = BridgeState::Failed;
         s.last_error = Some(err.to_string());
     }
+
+    /// Record the hashes compared during verification and whether they agreed.
+    fn record_verification(&self, source_hash: i64, target_hash: i64) {
+        let mut s = self.status.lock().unwrap();
+        s.source_hash = Some(source_hash);
+        s.target_hash = Some(target_hash);
+        s.verified = Some(source_hash == target_hash);
+    }
 }
 
 impl Default for BridgeCtx {
@@ -85,10 +93,18 @@ fn run_cache(
     match spec.mode {
         BridgeMode::OneShot => {
             hydrate_cache(spec, &*source, &*target, ctx)?;
+            if spec.verify {
+                verify_cache(spec, &*source, &*target, ctx)?;
+            }
             ctx.set_state(BridgeState::Completed);
         }
         BridgeMode::Migrate => {
             hydrate_cache(spec, &*source, &*target, ctx)?;
+            // Verify before deleting the source: a mismatch fails the bridge here, so a
+            // bad copy never costs the source data.
+            if spec.verify {
+                verify_cache(spec, &*source, &*target, ctx)?;
+            }
             if spec
                 .migrate
                 .as_ref()
@@ -126,10 +142,17 @@ fn run_counter(
     match spec.mode {
         BridgeMode::OneShot => {
             hydrate_counters(spec, &*source, &*target, ctx)?;
+            if spec.verify {
+                verify_counters(spec, &*source, &*target, ctx)?;
+            }
             ctx.set_state(BridgeState::Completed);
         }
         BridgeMode::Migrate => {
             hydrate_counters(spec, &*source, &*target, ctx)?;
+            // Verify before deleting the source (see `run_cache`).
+            if spec.verify {
+                verify_counters(spec, &*source, &*target, ctx)?;
+            }
             if spec
                 .migrate
                 .as_ref()
@@ -182,6 +205,47 @@ fn hydrate_counters(
     }
     tracing::info!(count = items.len(), "counter hydration complete");
     Ok(())
+}
+
+/// Compare the source and target object-cache content hashes. Records both hashes and
+/// the verdict on the status, then fails the bridge if they disagree.
+fn verify_cache(
+    spec: &BridgeSpec,
+    source: &dyn BridgeEndpoint,
+    target: &dyn BridgeEndpoint,
+    ctx: &BridgeCtx,
+) -> Result<()> {
+    ctx.set_state(BridgeState::Verifying);
+    let src = source.cache_hash(&spec.source.cache_id)?;
+    let tgt = target.cache_hash(&spec.target.cache_id)?;
+    ctx.record_verification(src, tgt);
+    verdict(src, tgt, &spec.source.cache_id, &spec.target.cache_id)
+}
+
+/// Counter-cache equivalent of [`verify_cache`].
+fn verify_counters(
+    spec: &BridgeSpec,
+    source: &dyn BridgeEndpoint,
+    target: &dyn BridgeEndpoint,
+    ctx: &BridgeCtx,
+) -> Result<()> {
+    ctx.set_state(BridgeState::Verifying);
+    let src = source.counter_hash(&spec.source.cache_id)?;
+    let tgt = target.counter_hash(&spec.target.cache_id)?;
+    ctx.record_verification(src, tgt);
+    verdict(src, tgt, &spec.source.cache_id, &spec.target.cache_id)
+}
+
+/// Succeed on a matching hash, otherwise fail with a descriptive error.
+fn verdict(src: i64, tgt: i64, src_id: &str, tgt_id: &str) -> Result<()> {
+    if src == tgt {
+        tracing::info!(hash = src, "hash verification passed");
+        Ok(())
+    } else {
+        anyhow::bail!(
+            "hash verification failed: source {src_id} hash {src} != target {tgt_id} hash {tgt}"
+        )
+    }
 }
 
 fn cache_apply_handler(
